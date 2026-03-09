@@ -124,10 +124,10 @@ def frame_to_smpte(timecode):
 
 def weighted_adaptive_threshold_shot_detection(
     video_path,
-    adaptive_threshold,
-    min_scene_len,
-    window_width, 
-    min_content_val, 
+    adaptive_threshold=2.5,
+    min_scene_len=30,
+    window_width=4,
+    min_content_val=20,
     ):
     flash_similarity_threshold = 20
     flash_brightness_jump = 20

@@ -24,13 +24,11 @@ pip install scenedetect opencv-python numpy
 ```python
 from shotDetection_AdaptiveDetector import weighted_adaptive_threshold_shot_detection
 
-weighted_adaptive_threshold_shot_detection(
-    video_path="my_video.mp4",
-    adaptive_threshold=2.5,
-    min_scene_len=30,
-    window_width=4,
-    min_content_val=20,
-)
+# Run with defaults
+weighted_adaptive_threshold_shot_detection("my_video.mp4")
+
+# Or override specific parameters
+weighted_adaptive_threshold_shot_detection("my_video.mp4", adaptive_threshold=3.0, min_scene_len=15)
 ```
 
 Or run directly:
