@@ -121,6 +121,11 @@ def frame_to_smpte(timecode):
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames:02d}"
 
 
+def frame_to_seconds(timecode) -> float:
+    """Convert a FrameTimecode to total seconds (float)."""
+    return timecode.get_frames() / timecode.framerate
+
+
 
 def weighted_adaptive_threshold_shot_detection(
     video_path,
@@ -143,12 +148,15 @@ def weighted_adaptive_threshold_shot_detection(
     "look_ahead" : look_ahead,
     "flash_brightness_jump" : flash_brightness_jump
     }
-    video_name = video_path.split("/")[-1]
-    OUTPUT_FILE = f"{video_path}weighted_adaptive_prediction.json"
+    video_name = video_path.split("/")[-1].split(".")[0]
+    OUTPUT_FILE = f"{video_name}_weighted_adaptive_prediction.json"
     adaptive_scenes = shot_detection(video_path, adaptive_threshold, min_scene_len, window_width, min_content_val)
     adaptive_scenes = filter_flash_cuts(video_path, adaptive_scenes, look_back, look_ahead,flash_similarity_threshold, flash_brightness_jump)
+    if adaptive_scenes:
+        results["fps"] = adaptive_scenes[0][0].framerate
     timecodes = [frame_to_smpte(start) for start, _ in adaptive_scenes]
-    results[video_name] = {"timecode": timecodes}
+    timecodes_seconds = [round(frame_to_seconds(start), 4) for start, _ in adaptive_scenes]
+    results[video_name] = {"timecode": timecodes, "timecode_seconds": timecodes_seconds}
     print(f"{video_name}: {len(timecodes)} shots")
     with open(OUTPUT_FILE, "w") as f:
         json.dump(results, f, indent=2)
@@ -156,7 +164,7 @@ def weighted_adaptive_threshold_shot_detection(
 if __name__ == "__main__":
 
     weighted_adaptive_threshold_shot_detection(
-            video_path = "2024-08-15T121029Z_4_LWD695615082024RP1_RTRWNEV_D_6956-CROATIA-BEACH-SEA-ORGAN.MP4",
+            video_path = "367503122025RU1.mp4",
             adaptive_threshold=2.5,
             min_scene_len=30,
             window_width=4, # farames before and after the shot boundary to be considered as a shot boundary
