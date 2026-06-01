@@ -1,6 +1,7 @@
 *.MP4
 *.mp4
 *.json
+*.MXF
 .vscode
 .idea
 .pytest_cache
