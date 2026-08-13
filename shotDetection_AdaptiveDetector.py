@@ -110,15 +110,44 @@ def filter_flash_cuts(video_path, scene_list, look_back, look_ahead,
 
 
 def frame_to_smpte(timecode):
-    """Convert a FrameTimecode to HH:MM:SS:FF format."""
+    """Convert a FrameTimecode to SMPTE string.
+
+    Integer fps (e.g. 25, 24, 30): Non-Drop Frame as HH:MM:SS:FF.
+    Non-integer fps (e.g. 29.97, 59.94): Drop Frame as HH:MM:SS;FF.
+    DF skips frame numbers 00..drop_frames-1 at the start of each minute,
+    except every 10th minute (0, 10, 20, ...).
+    """
     frame_num = timecode.get_frames()
-    fps = round(timecode.framerate)
-    total_seconds = frame_num // fps
-    frames = frame_num % fps
+    framerate = float(timecode.framerate)
+    fps = int(round(framerate))
+    is_integer_fps = abs(framerate - fps) < 1e-3
+
+    if is_integer_fps:
+        # Non-Drop Frame
+        total_seconds = frame_num // fps
+        frames = frame_num % fps
+        hours = total_seconds // 3600
+        minutes = (total_seconds % 3600) // 60
+        seconds = total_seconds % 60
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames:02d}"
+
+    # Drop Frame (SMPTE): compensate for 1000/1001 rate (e.g. 29.97, 59.94)
+    drop_frames = int(round(framerate * 0.066666))
+    frames_per_10_minutes = fps * 60 * 10 - 9 * drop_frames
+    frames_per_minute = fps * 60 - drop_frames
+
+    d = frame_num // frames_per_10_minutes
+    m = frame_num % frames_per_10_minutes
+    adjusted = frame_num + drop_frames * 9 * d
+    if m > drop_frames:
+        adjusted += drop_frames * ((m - drop_frames) // frames_per_minute)
+
+    frames = adjusted % fps
+    total_seconds = adjusted // fps
     hours = total_seconds // 3600
     minutes = (total_seconds % 3600) // 60
     seconds = total_seconds % 60
-    return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames:02d}"
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d};{frames:02d}"
 
 
 def frame_to_seconds(timecode) -> float:
@@ -164,7 +193,7 @@ def weighted_adaptive_threshold_shot_detection(
 if __name__ == "__main__":
 
     weighted_adaptive_threshold_shot_detection(
-            video_path = "367503122025RU1.mp4",
+            video_path = "380208012026RU1.mp4",
             adaptive_threshold=2.5,
             min_scene_len=30,
             window_width=4, # farames before and after the shot boundary to be considered as a shot boundary
