@@ -1,13 +1,17 @@
-"""Shot detection without the 30-frame output min-length rule.
+"""Frame-level shot detection with white-plate dividers and camera-flash rejection.
 
-Copy of shotDetection_frameLevel_whiteFlash_flashPhotograhy.py with
-enforce_min_length removed. AdaptiveDetector still uses its own 5-frame
-spacing gate (detector_min_scene_len). Writes to a separate output folder
-so results can be compared with the min-length version.
+Uses PySceneDetect AdaptiveDetector to propose cuts, then locks synthetic white
+dividers, drops flash artefacts, and snaps boundaries off 1-frame blends. No
+30-frame output min-length rule (AdaptiveDetector still uses a 5-frame spacing
+gate). Writes `{clip}_frame_white_flash_noMinLen.json` next to the video by
+default.
+
+Example:
+  python shot_detection_frame_level.py path/to/video.mp4
+  python shot_detection_frame_level.py path/to/video.mp4 --output-dir results/
 """
 
 import argparse
-import glob
 import hashlib
 import json
 import os
@@ -1028,6 +1032,10 @@ def detect_shots(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "video",
+        help="Path to the video file to process",
+    )
+    parser.add_argument(
         "--timecode-mode",
         choices=("auto", "ndf", "df"),
         default=TIMECODE_MODE,
@@ -1080,14 +1088,10 @@ if __name__ == "__main__":
         "(default: %(default)s)",
     )
     parser.add_argument(
-        "--videos-dir",
-        default="videos",
-        help="Folder to scan for videos (default: %(default)s)",
-    )
-    parser.add_argument(
         "--output-dir",
-        default=OUTPUT_DIR,
-        help="Where the prediction JSON is written (default: %(default)s)",
+        default=None,
+        help="Where the prediction JSON is written "
+        "(default: same directory as the input video)",
     )
     parser.add_argument(
         "--cache-dir",
@@ -1095,39 +1099,20 @@ if __name__ == "__main__":
         help="Feature cache directory; empty string disables caching "
         "(default: %(default)s)",
     )
-    parser.add_argument(
-        "--only",
-        nargs="*",
-        default=None,
-        help="Process only these clip IDs (default: all)",
-    )
     args = parser.parse_args()
 
-    videos_dir = args.videos_dir
-    if not os.path.exists(videos_dir):
-        print(f"Videos folder not found: {videos_dir}")
+    video_path = args.video
+    if not os.path.isfile(video_path):
+        print(f"Video file not found: {video_path}")
         raise SystemExit(1)
 
-    video_extensions = {".mp4", ".mov", ".mkv", ".avi", ".mxf", ".webm", ".m4v"}
-    video_files = []
-    for ext in video_extensions:
-        video_files.extend(glob.glob(os.path.join(videos_dir, f"*{ext}")))
-        video_files.extend(glob.glob(os.path.join(videos_dir, f"*{ext.upper()}")))
-    video_files = sorted(set(video_files))
-    if args.only:
-        wanted = set(args.only)
-        video_files = [
-            p
-            for p in video_files
-            if os.path.splitext(os.path.basename(p))[0] in wanted
-        ]
-
-    if not video_files:
-        print(f"No video files found in {videos_dir} folder")
-        raise SystemExit(1)
+    output_dir = args.output_dir
+    if output_dir is None:
+        output_dir = os.path.dirname(os.path.abspath(video_path)) or "."
 
     cache_dir = args.cache_dir or None
-    print(f"Found {len(video_files)} video files to process")
+    print(f"Video: {video_path}")
+    print(f"Output dir: {output_dir}")
     print(f"Timecode mode: {args.timecode_mode}")
     print(f"Divider boundary: {args.divider_boundary}")
     print(
@@ -1137,53 +1122,16 @@ if __name__ == "__main__":
     print(f"Flash run minimum rise: {args.flash_run_min_abs} luma")
     print(f"Settle advance: {args.settle_advance} frames")
     print(f"Feature cache: {cache_dir or '(disabled)'}")
-    batch_started = time.perf_counter()
-    per_video = []
-    skipped = 0
-    # for i, video_path in enumerate(video_files, 1):
-    #     print(f"\n[{i}/{len(video_files)}] Processing: {video_path}")
-    #     result = detect_shots(
-    #         video_path=video_path,
-    #         output_dir=args.output_dir,
-    #         cache_dir=cache_dir,
-    #         divider_boundary=args.divider_boundary,
-    #         detector_min_scene_len=args.detector_min_scene_len,
-    #         flash_run_min_abs=args.flash_run_min_abs,
-    #         settle_advance=args.settle_advance,
-    #         settle_hist=args.settle_hist,
-    #         settle_edge=args.settle_edge,
-    #         timecode_mode=args.timecode_mode,
-    #     )
-    #     if result is None:
-    #         skipped += 1
-    #         continue
-    #     per_video.append(result["processing_seconds"]["total"])
 
-
-    video_path = "test/488406072026RU1-STRUCTURED-SHOTLIST-COUPANG-DATA-4853.mp4"
-    OUTPUT_DIR = "test/"
     detect_shots(
         video_path=video_path,
-        output_dir=OUTPUT_DIR,
+        output_dir=output_dir,
         cache_dir=cache_dir,
         divider_boundary=args.divider_boundary,
+        detector_min_scene_len=args.detector_min_scene_len,
+        flash_run_min_abs=args.flash_run_min_abs,
         settle_advance=args.settle_advance,
         settle_hist=args.settle_hist,
         settle_edge=args.settle_edge,
         timecode_mode=args.timecode_mode,
-        )
-
-    wall = time.perf_counter() - batch_started
-    if not per_video:
-        print(
-            f"\nNo videos processed ({skipped} skipped); "
-            f"finished in {wall / 60:.1f} min"
-        )
-    else:
-        slowest = max(per_video)
-        print(
-            f"\nAll videos processed successfully in {wall / 60:.1f} min "
-            f"({wall / len(per_video):.1f}s per video on average, "
-            f"slowest {slowest:.1f}s"
-            f"{f', {skipped} skipped' if skipped else ''})"
-        )
+    )
