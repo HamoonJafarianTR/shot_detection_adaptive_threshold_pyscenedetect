@@ -2,7 +2,7 @@
 
 ![High-level shot detection pipeline](shot_detection_pipeline_high_level.png)
 
-Frame-level shot detection for `shotDetection_frameLevel_whiteFlash_noMinLen.py`. PySceneDetect proposes cuts; custom stages add white-plate dividers, ignore camera flashes, and clean up boundary placement. This variant does **not** apply a 30-frame output min-length rule (AdaptiveDetector still uses its own 5-frame spacing gate).
+Frame-level shot detection for `shot_detection_frame_level.py`. PySceneDetect proposes cuts; custom stages add white-plate dividers, ignore camera flashes, and clean up boundary placement. This variant does **not** apply a 30-frame output min-length rule (AdaptiveDetector still uses its own 5-frame spacing gate).
 
 Entry point: `detect_shots`. Output: `{clip}_frame_white_flash_noMinLen.json` in `shotDetection_frame_white_flash_noMinLen/`.
 
@@ -125,7 +125,7 @@ JSON includes frames, timecodes, `cut_type` (`divider` vs `cut`), `min_scene_len
 ## Run
 
 ```bash
-python shotDetection_frameLevel_whiteFlash_noMinLen.py \
+python shot_detection_frame_level.py \
   --videos-dir videos \
   --output-dir shotDetection_frame_white_flash_noMinLen
 ```
